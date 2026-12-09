@@ -168,7 +168,7 @@ public final class SampleFactory {
             case "FINISHED_DIGGING": return BlockAction.BLOCK_ACTION_DIG_FINISH;
             case "DROP_ITEM": return BlockAction.BLOCK_ACTION_DROP_ITEM;
             case "DROP_ITEM_STACK": return BlockAction.BLOCK_ACTION_DROP_STACK;
-            case "RELEASE_USE_ITEM": return BlockAction.BLOCK_ACTION_RELEASE_USE_ITEM;
+            case "RELEASE_USE_ITEM": case "CANCEL_USE_ITEM": return BlockAction.BLOCK_ACTION_RELEASE_USE_ITEM;
             case "SWAP_ITEM_WITH_OFFHAND": return BlockAction.BLOCK_ACTION_SWAP_HANDS;
             default: return BlockAction.BLOCK_ACTION_UNSPECIFIED;
         }

@@ -22,6 +22,8 @@ message UpStream {
     Report report = 7;
     Activity activity = 8;
     BlockTags block_tags = 9;
+    ModerationRequest moderation = 10;
+    Chat chat = 11;
   }
 }
 
@@ -39,6 +41,7 @@ message DownStream {
     Control control = 3;
     Mitigate mitigate = 4;
     NetworkConfig config = 5;         // sent again whenever the network's settings change
+    ModerationResult moderation_result = 6;
   }
 }
 
@@ -51,6 +54,7 @@ message Hello {
   // Set only in an evidence capture: when the verdict it was recorded for was
   // issued. A plugin never sends it.
   int64 flagged_at_ms = 6;
+  repeated string features = 7;
 }
 
 message HelloAck {
@@ -69,6 +73,68 @@ message NetworkConfig {
   string kick_message = 3;          // empty: the plugin's own kick-format
   string ban_message = 4;           // empty: the plugin's own ban reason
   bool advanced_analytics = 5;      // record Activity; off means the plugin sends none
+  bool store_chat = 6;
+  string mute_message = 7;
+  string tempban_message = 8;
+  string warn_message = 9;
+}
+
+enum ModAction {
+  MOD_ACTION_UNSPECIFIED = 0;
+  MOD_ACTION_BAN = 1;
+  MOD_ACTION_TEMPBAN = 2;
+  MOD_ACTION_UNBAN = 3;
+  MOD_ACTION_MUTE = 4;
+  MOD_ACTION_UNMUTE = 5;
+  MOD_ACTION_WARN = 6;
+  MOD_ACTION_KICK = 7;
+  MOD_ACTION_HISTORY = 8;
+}
+
+message ModerationRequest {
+  uint64 request_id = 1;
+  PlayerRef issuer = 2;
+  string issuer_name = 3;
+  string target_name = 4;
+  bytes target_uuid = 5;
+  ModAction action = 6;
+  int64 duration_ms = 7;
+  string reason = 8;
+  bool record_only = 9;
+  string source_plugin = 10;
+  string external_id = 11;
+  int64 expires_at_ms = 12;  // 0 = permanent
+}
+
+message ModerationResult {
+  uint64 request_id = 1;
+  bool ok = 2;
+  repeated string lines = 3;
+  PlayerRef target = 4;
+  repeated HistoryEntry history = 5;
+}
+
+message HistoryEntry {
+  ModAction action = 1;
+  string reason = 2;
+  string issuer = 3;
+  int64 at_ms = 4;
+  int64 expires_at_ms = 5;
+  bool revoked = 6;
+  string source = 7;
+  string source_plugin = 8;
+}
+
+message Chat {
+  repeated ChatLine lines = 1;
+}
+
+message ChatLine {
+  PlayerRef player = 1;
+  int64 at_ms = 2;
+  string text = 3;
+  bool cancelled = 4;
+  bool cancelled_by_other = 5;
 }
 
 // Server-confirmed player interactions, batched, sent only while advanced_analytics is on.

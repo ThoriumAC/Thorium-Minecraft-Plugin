@@ -70,6 +70,7 @@ public final class ThoriumCommand implements CommandExecutor, TabCompleter {
                         configured ? plugin.connection().statusLine() : "", configured ? plugin.telemetry().statusLine() : "", plugin.config().enforce)) {
                     sender.sendMessage(line);
                 }
+                for (String line : plugin.moderationStatus()) sender.sendMessage(line);
                 return true;
             }
             case "compat": {

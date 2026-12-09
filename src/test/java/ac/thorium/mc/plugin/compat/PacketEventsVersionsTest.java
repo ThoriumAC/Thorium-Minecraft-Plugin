@@ -1,5 +1,6 @@
 package ac.thorium.mc.plugin.compat;
 
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -31,5 +32,14 @@ class PacketEventsVersionsTest {
     void unreadableVersionsAreLeftAlone() {
         assertFalse(PacketEventsVersions.isNewerThan("Unknown", "26.2"));
         assertFalse(PacketEventsVersions.isNewerThan("", "26.2"));
+    }
+
+    @Test
+    void v26_4IsKnownToPacketEvents() {
+        assertTrue(ServerVersion.getLatest().isNewerThanOrEquals(ServerVersion.V_26_4));
+        String latest = ServerVersion.getLatest().getReleaseName();
+        assertFalse(PacketEventsVersions.isNewerThan("26.4", latest));
+        assertFalse(PacketEventsVersions.isNewerThan("26.4.build.1-alpha", latest));
+        assertTrue(PacketEventsVersions.isNewerThan("26.5.build.1", latest));
     }
 }

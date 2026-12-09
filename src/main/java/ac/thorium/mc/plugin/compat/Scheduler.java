@@ -13,7 +13,7 @@ public final class Scheduler {
     private final boolean folia;
     private final Object globalScheduler, asyncScheduler, regionScheduler;
     private final Method entityGetScheduler, entityRun, entityRunAtFixedRate;
-    private final Method globalRun, globalRunAtFixedRate, globalCancelTasks;
+    private final Method globalRun, globalRunAtFixedRate, globalCancelTasks, globalRunDelayed;
     private final Method asyncRunNow, asyncCancelTasks;
     private final Method regionExecute;
     private final Method scheduledTaskCancel;
@@ -35,6 +35,7 @@ public final class Scheduler {
             globalRun = Reflect.method(grs, "run", Plugin.class, Consumer.class);
             globalRunAtFixedRate = Reflect.method(grs, "runAtFixedRate", Plugin.class, Consumer.class, long.class, long.class);
             globalCancelTasks = Reflect.method(grs, "cancelTasks", Plugin.class);
+            globalRunDelayed = Reflect.method(grs, "runDelayed", Plugin.class, Consumer.class, long.class);
             asyncRunNow = Reflect.method(as, "runNow", Plugin.class, Consumer.class);
             asyncCancelTasks = Reflect.method(as, "cancelTasks", Plugin.class);
             entityGetScheduler = Reflect.method(org.bukkit.entity.Entity.class, "getScheduler");
@@ -45,7 +46,7 @@ public final class Scheduler {
         } else {
             globalScheduler = asyncScheduler = regionScheduler = null;
             entityGetScheduler = entityRun = entityRunAtFixedRate = null;
-            globalRun = globalRunAtFixedRate = globalCancelTasks = null;
+            globalRun = globalRunAtFixedRate = globalCancelTasks = globalRunDelayed = null;
             asyncRunNow = asyncCancelTasks = scheduledTaskCancel = null;
             regionExecute = null;
         }
@@ -86,6 +87,11 @@ public final class Scheduler {
         if (folia) Reflect.invoke(globalRun, globalScheduler, plugin, wrap(r));
         else if (Bukkit.isPrimaryThread()) r.run();
         else Bukkit.getScheduler().runTask(plugin, r);
+    }
+
+    public Object runGlobalLater(Runnable r, long delayTicks) {
+        if (folia) return Reflect.invoke(globalRunDelayed, globalScheduler, plugin, wrap(r), Math.max(1, delayTicks));
+        return Bukkit.getScheduler().runTaskLater(plugin, r, delayTicks);
     }
 
     public Object runGlobalTimer(Runnable r, long delayTicks, long periodTicks) {

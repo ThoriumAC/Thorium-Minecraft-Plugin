@@ -23,7 +23,7 @@ public final class MetadataDecoder {
                  .setInvisible((f & 0x20) != 0).setGliding((f & 0x80) != 0);
             } else if (d.getIndex() == IDX_POSE && v != null && poseOrdinal(v) >= 0) {
                 int pose = poseOrdinal(v);
-                b.setHasPose(true).setPose(pose).setRiptiding(pose == 8);
+                b.setHasPose(true).setPose(pose).setRiptiding(pose == 4);
             } else if (d.getIndex() == IDX_BABY && v instanceof Integer) {
                 b.setHasSize(true).setSize((Integer) v);
             } else if (d.getIndex() == IDX_BABY && v instanceof Boolean) {

@@ -66,6 +66,16 @@ public final class ThoriumPlugin extends JavaPlugin {
     private WorldBlockEvents worldEvents;
     private boolean packetEventsReady;
     private boolean paperBoostsAvailable;
+    private final ac.thorium.mc.plugin.enforce.MuteCache mutes = new ac.thorium.mc.plugin.enforce.MuteCache();
+    private final ac.thorium.mc.plugin.integration.LoopGuard loopGuard = new ac.thorium.mc.plugin.integration.LoopGuard();
+    private ac.thorium.mc.plugin.command.ModerationService moderation;
+    private final java.util.List<ac.thorium.mc.plugin.command.ModerationCommand> modCommands = new java.util.ArrayList<>();
+    private ac.thorium.mc.plugin.command.CommandRegistrar registrar;
+    private ac.thorium.mc.plugin.integration.BridgeManager bridges;
+    private ac.thorium.mc.plugin.capture.ChatListener chat;
+    private ac.thorium.mc.api.ThoriumApi api;
+    private Object moderationTimer;
+    private volatile ac.thorium.mc.plugin.integration.PunishCommands punish = ac.thorium.mc.plugin.integration.PunishCommands.none();
 
     @Override
     public void onLoad() {
@@ -99,6 +109,7 @@ public final class ThoriumPlugin extends JavaPlugin {
         ac.thorium.mc.plugin.command.ReportCommand report = new ac.thorium.mc.plugin.command.ReportCommand(() -> settings, () -> connection, () -> telemetry);
         getCommand("report").setExecutor(report);
         getCommand("report").setTabCompleter(report);
+        enableModeration();
         if (packetEventsReady) {
             try { PacketEvents.getAPI().init(); } catch (Throwable t) { packetEventsReady = false; getLogger().log(Level.SEVERE, "Thorium: packetevents init failed; capture disabled", t); }
         }
@@ -115,6 +126,57 @@ public final class ThoriumPlugin extends JavaPlugin {
         startPipeline();
         getLogger().info("Thorium " + getDescription().getVersion() + " enabled on " + compat.software().name().replace("SERVER_SOFTWARE_", "") + " " + compat.mcVersion() + (sched.isFolia() ? " (Folia)" : ""));
         logCompatReport();
+    }
+
+    private void enableModeration() {
+        moderation = new ac.thorium.mc.plugin.command.ModerationService(() -> connection, () -> cfg.messages);
+        for (ac.thorium.mc.proto.ModAction a : ac.thorium.mc.plugin.command.ModerationCommand.ACTIONS) {
+            ac.thorium.mc.plugin.command.ModerationCommand mc = ac.thorium.mc.plugin.command.ModerationCommand.create(a, moderation, sched, gate, () -> cfg.messages, () -> telemetry);
+            modCommands.add(mc);
+            org.bukkit.command.PluginCommand pc = getCommand("t" + mc.name());
+            if (pc != null) { pc.setExecutor(mc); pc.setTabCompleter(mc); }
+        }
+        moderationTimer = sched.runGlobalTimer(() -> gate.run("moderation:tick", moderation::tick), 20L, 20L);
+        chat = new ac.thorium.mc.plugin.capture.ChatListener(this, gate, mutes, () -> settings, () -> connection, () -> telemetry, () -> cfg.muteBlockedCommands);
+        chat.register(sched);
+        registrar = new ac.thorium.mc.plugin.command.CommandRegistrar(this, getLogger());
+        bridges = new ac.thorium.mc.plugin.integration.BridgeManager(this, gate, sched, getLogger(), loopGuard, moderation::record);
+        api = new ac.thorium.mc.plugin.integration.ThoriumApiImpl(moderation, mutes, bridges::imported);
+        getServer().getServicesManager().register(ac.thorium.mc.api.ThoriumApi.class, api, this, org.bukkit.plugin.ServicePriority.Normal);
+        sched.runGlobalLater(() -> gate.run("moderation:start", () -> {
+            registrar.registerPlain(modCommands, cfg.takeOver);
+            bridges.start(registrar::ownsKick);
+            punish = cfg.resolvePunishCommands(bridges.primary());
+            if (!punish.templates().isEmpty()) getLogger().info("Thorium: punish-commands " + punish.templates().keySet()
+                    + (punish.presetSource().isEmpty() ? "" : " (presets for " + punish.presetSource() + ")"));
+            refreshPushFeature();
+        }), 1L);
+    }
+
+    private void refreshPushFeature() {
+        Telemetry t = telemetry;
+        EngineConnection c = connection;
+        if (t == null || c == null) return;
+        Boolean sent = t.advertisedPush();
+        if (sent != null && sent != punish.canPush()) {
+            getLogger().info("Thorium: punish-commands changed; reconnecting to update the engine");
+            c.reconnectNow();
+        }
+    }
+
+    public java.util.List<String> moderationStatus() {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        String primary = bridges == null ? "" : bridges.primary();
+        l.add("§7moderation: §fbridge " + (primary.isEmpty() ? "none" : primary)
+                + (bridges == null ? "" : " §7(" + String.join(", ", bridges.names()) + ")"));
+        java.util.List<String> names = registrar == null ? java.util.Collections.<String>emptyList() : registrar.registered();
+        l.add("§7commands: §ftake-over " + cfg.takeOver.name().toLowerCase(java.util.Locale.ROOT) + "§7, plain: §f"
+                + (names.isEmpty() ? "none (use /tban, /tmute, ...)" : "/" + String.join(" /", names)));
+        l.add("§7punish-commands: §f" + (punish.templates().isEmpty() ? "none" : String.join(", ", punish.templates().keySet())));
+        l.add("§7chat: §f" + (settings != null && settings.storeChat() ? "logged" : "not logged")
+                + (chat != null && chat.usesPaperChat() ? " §7(AsyncChatEvent)" : " §7(AsyncPlayerChatEvent)")
+                + "§7, muted here: §f" + mutes.size());
+        return l;
     }
 
     private void logCompatReport() {
@@ -186,12 +248,13 @@ public final class ThoriumPlugin extends JavaPlugin {
         String version = getDescription().getVersion();
         SampleBuffer buffer = new SampleBuffer(2048);
         settings = new ac.thorium.mc.plugin.config.NetworkSettings();
-        enforcer = new Enforcer(getServer(), sched, compat, gate, alerts, cfg, settings, getLogger());
+        enforcer = new Enforcer(getServer(), sched, compat, gate, alerts, cfg, settings, getLogger(), mutes, loopGuard, () -> punish);
         world = new WorldMirror();
         ConnectionConfig ccfg = new ConnectionConfig(cfg.gatewayUrl, cfg.devSessionToken, version);
         TokenSource tokens = new SessionAuth(cfg.gatewayUrl, cfg.serverToken, cfg.serverName, version, 10_000);
         connection = new EngineConnection(ccfg, tokens, () -> telemetry.buildHello(), new Handler(), getLogger());
         telemetry = new Telemetry(connection, buffer, world, compat, sched, gate, cfg, version, compat.cracked(getServer().getOnlineMode()), getLogger());
+        telemetry.setPushCapable(() -> punish.canPush());
         if (entityTracker == null) entityTracker = new EntityTracker(cfg.entityRadius);
         if (packetEventsReady) {
             capture = new PacketCapture(telemetry, gate, entityTracker);
@@ -199,7 +262,7 @@ public final class ThoriumPlugin extends JavaPlugin {
             outbound = new OutboundCapture(telemetry, entityTracker, gate);
             telemetry.setOutbound(outbound);
             PacketEvents.getAPI().getEventManager().registerListener(outbound);
-            mitigator = new Mitigator(sched, compat, gate, cfg, () -> telemetry.tick(), getLogger());
+            mitigator = new Mitigator(sched, compat, gate, cfg, () -> telemetry.tick(), telemetry::isAwaitedTeleport, getLogger());
             PacketEvents.getAPI().getEventManager().registerListener(mitigator);
             telemetry.enableTransactions(true);
         }
@@ -259,6 +322,7 @@ public final class ThoriumPlugin extends JavaPlugin {
 
     public void reconnect() {
         cfg = loadConfig();
+        punish = cfg.resolvePunishCommands(bridges == null ? "" : bridges.primary());
         stopPipeline();
         if (!cfg.isConfigured()) { getLogger().severe("Thorium: still not configured."); return; }
         if (!gatewayUsable()) return;
@@ -267,6 +331,13 @@ public final class ThoriumPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (registrar != null) registrar.unregisterAll();
+        if (bridges != null) bridges.stop();
+        if (chat != null && sched != null) chat.unregister(sched);
+        if (moderationTimer != null && sched != null) sched.cancel(moderationTimer);
+        if (moderation != null) moderation.shutdown();
+        if (api != null) getServer().getServicesManager().unregister(ac.thorium.mc.api.ThoriumApi.class, api);
+        mutes.clear();
         stopPipeline();
         if (packetEventsReady) { try { PacketEvents.getAPI().terminate(); } catch (Throwable ignored) {} }
         if (sched != null) sched.cancelAll();
@@ -286,7 +357,10 @@ public final class ThoriumPlugin extends JavaPlugin {
             if (t != null && ack.hasPolicy()) t.applyPolicy(ack.getPolicy());
             if (t != null) t.snapshotAll();
             if (ack.hasConfig()) settings.apply(ack.getConfig());
+            ac.thorium.mc.plugin.command.ModerationService m = moderation;
+            if (m != null) m.flushHeld();
         }
+        @Override public void onModerationResult(ac.thorium.mc.proto.ModerationResult r) { ac.thorium.mc.plugin.command.ModerationService m = moderation; if (m != null) m.onResult(r); }
         @Override public void onConfig(ac.thorium.mc.proto.NetworkConfig c) { settings.apply(c); }
         @Override public void onVerdict(Verdict v) { enforcer.accept(v); }
         @Override public void onMitigate(Mitigate m) { if (mitigator != null) mitigator.accept(m); }

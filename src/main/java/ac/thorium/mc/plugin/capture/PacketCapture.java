@@ -60,7 +60,7 @@ public final class PacketCapture extends PacketListenerAbstract {
         Flags f = flags(p);
         switch (t) {
             case PLAYER_FLYING: case PLAYER_POSITION: case PLAYER_POSITION_AND_ROTATION: case PLAYER_ROTATION:
-                onFlying(new WrapperPlayClientPlayerFlying(event), p, event.isCancelled());
+                onFlying(new WrapperPlayClientPlayerFlying(event), p, event.isCancelled(), event.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_4));
                 break;
             case VEHICLE_MOVE: {
                 WrapperPlayClientVehicleMove w = new WrapperPlayClientVehicleMove(event);
@@ -119,8 +119,17 @@ public final class PacketCapture extends PacketListenerAbstract {
                         c == null ? 0 : c.getX(), c == null ? 0 : c.getY(), c == null ? 0 : c.getZ(), hand, c != null, w.isSneaking().orElse(false)));
                 break;
             }
+            case ATTACK: {
+                int id = new WrapperPlayClientAttack(event).getEntityId();
+                telemetry.sample(p, SampleFactory.combat(CombatInteract.COMBAT_INTERACT_ATTACK, id, telemetry.refFor(id), f.x, f.y, f.z, f.yaw, f.pitch,
+                        0, 0, 0, 0, false, false));
+                break;
+            }
             case ANIMATION:
                 telemetry.sample(p, SampleFactory.swing(new WrapperPlayClientAnimation(event).getHand().ordinal()));
+                break;
+            case PUNCH:
+                telemetry.sample(p, SampleFactory.swing(0));
                 break;
             case PLAYER_DIGGING: {
                 WrapperPlayClientPlayerDigging w = new WrapperPlayClientPlayerDigging(event);
@@ -192,23 +201,32 @@ public final class PacketCapture extends PacketListenerAbstract {
                 if (w.getWindowId() == 0) telemetry.transactionAck(p, w.getActionId());
                 break;
             }
-            case TELEPORT_CONFIRM:
-                telemetry.teleportConfirmed(p, new WrapperPlayClientTeleportConfirm(event).getTeleportId());
+            case TELEPORT_CONFIRM: {
+                WrapperPlayClientTeleportConfirm w = new WrapperPlayClientTeleportConfirm(event);
+                if (w.getTeleportId() < 0) break;
+                telemetry.teleportConfirmed(p, w.getTeleportId());
+                if (event.isCancelled() || !telemetry.consumeTeleport(p, w.getTeleportId())) break;
+                if (event.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_4)) {
+                    f.x = w.getX(); f.y = w.getY(); f.z = w.getZ(); f.yaw = w.getYaw(); f.pitch = w.getPitch(); f.hasPos = true;
+                    entities.viewerAt(p.getUniqueId(), f.x, f.y, f.z);
+                    telemetry.sample(p, SampleFactory.movement(f.x, f.y, f.z, f.yaw, f.pitch, true, true, false, false, w.getTeleportId(), false));
+                }
                 break;
+            }
             default:
                 telemetry.sample(p, SampleFactory.other(t.getId(event.getUser().getClientVersion()), t.name()));
                 break;
         }
     }
 
-    private void onFlying(WrapperPlayClientPlayerFlying w, Player p, boolean cancelled) {
+    private void onFlying(WrapperPlayClientPlayerFlying w, Player p, boolean cancelled, boolean confirmInPacket) {
         Flags f = flags(p);
         Location l = w.getLocation();
         boolean pos = w.hasPositionChanged(), rot = w.hasRotationChanged();
         if (pos) { f.x = l.getX(); f.y = l.getY(); f.z = l.getZ(); f.hasPos = true; entities.viewerAt(p.getUniqueId(), f.x, f.y, f.z); }
         if (rot) { f.yaw = l.getYaw(); f.pitch = l.getPitch(); }
         if (!pos && rot) { telemetry.sample(p, SampleFactory.rotation(l.getYaw(), l.getPitch(), w.isOnGround())); return; }
-        int teleportId = pos ? telemetry.confirmsTeleport(p, l.getX(), l.getY(), l.getZ()) : 0;
+        int teleportId = pos && !confirmInPacket ? telemetry.confirmsTeleport(p, l.getX(), l.getY(), l.getZ()) : 0;
         telemetry.sample(p, SampleFactory.movement(l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch(), pos, rot, w.isOnGround(), w.isHorizontalCollision(), teleportId, cancelled));
     }
 
