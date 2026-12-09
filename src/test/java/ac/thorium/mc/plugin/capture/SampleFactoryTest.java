@@ -50,4 +50,36 @@ class SampleFactoryTest {
         Sample s = SampleFactory.spectate(u).build();
         assertEquals(16, s.getSpectate().getTarget().size());
     }
+
+    @Test
+    void cancelUseItemMapsToRelease() {
+        assertEquals(BlockAction.BLOCK_ACTION_RELEASE_USE_ITEM, SampleFactory.diggingAction("CANCEL_USE_ITEM"));
+        assertEquals(BlockAction.BLOCK_ACTION_RELEASE_USE_ITEM, SampleFactory.diggingAction("RELEASE_USE_ITEM"));
+        assertEquals(BlockAction.BLOCK_ACTION_DIG_ABORT, SampleFactory.diggingAction("CANCELLED_DIGGING"));
+        assertEquals(BlockAction.BLOCK_ACTION_UNSPECIFIED, SampleFactory.diggingAction(null));
+    }
+
+    @Test
+    void punchIsMainHandSwing() {
+        Sample s = SampleFactory.swing(0).build();
+        assertEquals(CombatAction.COMBAT_ACTION_SWING, s.getCombat().getAction());
+        assertEquals(0, s.getCombat().getHand());
+    }
+
+    @Test
+    void teleportConfirmMovementCarriesIdPositionAndLook() {
+        Sample s = SampleFactory.movement(1.5, 64, -3, 90f, 10f, true, true, false, false, 9, false).build();
+        assertTrue(s.getMovement().getHasPosition());
+        assertTrue(s.getMovement().getHasLook());
+        assertFalse(s.getMovement().getOnGround());
+        assertEquals(9, s.getMovement().getTeleportId());
+        assertEquals(1.5, s.getMovement().getPosition().getX());
+        assertEquals(-3, s.getMovement().getPosition().getZ());
+    }
+
+    @Test
+    void attackPacketBuildsAttackCombat() {
+        Sample s = SampleFactory.combat(CombatInteract.COMBAT_INTERACT_ATTACK, 12, null, 1, 2, 3, 4, 5, 0, 0, 0, 0, false, false).build();
+        assertEquals(12, s.getCombat().getTargetEntityId());
+    }
 }

@@ -255,6 +255,7 @@ message EntitySpawn {
 }
 message EntityMove { int32 id = 1; Vec3 position = 2; bool on_ground = 3; bool has_look = 4; float yaw = 5; float pitch = 6; }
 message EntityVelocityOut { int32 id = 1; Vec3 velocity = 2; }
+message EntityImpulseOut { int32 id = 1; Vec3 delta = 2; }
 message EntityDestroy { repeated int32 ids = 1; }
 message EntityMetadata {
   int32 id = 1; int32 pose = 2;
@@ -351,6 +352,7 @@ message Outbound {
     BlockChangeOut block_change = 24;
     MultiBlockChangeOut multi_block_change = 25;
     TickingState ticking_state = 26;
+    EntityImpulseOut entity_impulse = 27;
   }
 }
 

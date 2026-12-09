@@ -44,6 +44,7 @@ public final class Telemetry implements HelloSupplier {
     private final Map<UUID, PlayerRef> roster = new ConcurrentHashMap<>();
     private final Map<UUID, Player> players = new ConcurrentHashMap<>();
     private final Map<Integer, PlayerRef> byEntityId = new ConcurrentHashMap<>();
+    private final TeleportLatch awaitingTeleport = new TeleportLatch();
     private final Map<UUID, long[]> pendingTeleport = new ConcurrentHashMap<>();
     private volatile OutboundCaptureHook outbound;
 
@@ -146,9 +147,14 @@ public final class Telemetry implements HelloSupplier {
     }
 
     public void teleportSent(Player p, int teleportId, double x, double y, double z) {
+        awaitingTeleport.sent(p.getUniqueId(), teleportId);
         pendingTeleport.put(p.getUniqueId(), new long[]{teleportId, Double.doubleToRawLongBits(x), Double.doubleToRawLongBits(y), Double.doubleToRawLongBits(z)});
         teleportSent(p, teleportId);
     }
+
+    public boolean isAwaitedTeleport(Player p, int teleportId) { return awaitingTeleport.isAwaited(p.getUniqueId(), teleportId); }
+
+    public boolean consumeTeleport(Player p, int teleportId) { return awaitingTeleport.consume(p.getUniqueId(), teleportId); }
 
     public int confirmsTeleport(Player p, double x, double y, double z) {
         long[] t = pendingTeleport.get(p.getUniqueId());
@@ -399,7 +405,7 @@ public final class Telemetry implements HelloSupplier {
     public void untrack(Player p) {
         UUID id = p.getUniqueId();
         roster.remove(id); players.remove(id); buffer.remove(id); transactions.forget(id);
-        byEntityId.remove(p.getEntityId()); pendingTeleport.remove(id);
+        byEntityId.remove(p.getEntityId()); pendingTeleport.remove(id); awaitingTeleport.forget(id);
         OutboundCaptureHook o = outbound;
         if (o != null) o.forget(id);
     }
@@ -440,10 +446,23 @@ public final class Telemetry implements HelloSupplier {
 
     public void onDisconnected() { buffer.clear(); world.reset(); }
 
+    public static java.util.List<String> features(boolean push) {
+        return push ? java.util.Arrays.asList("moderation", "chat", "push") : java.util.Arrays.asList("moderation", "chat");
+    }
+
+    private volatile java.util.function.BooleanSupplier pushCapable = () -> false;
+    private volatile Boolean advertisedPush;
+
+    public void setPushCapable(java.util.function.BooleanSupplier s) { pushCapable = s == null ? () -> false : s; }
+
+    public Boolean advertisedPush() { return advertisedPush; }
+
     @Override
     public Hello buildHello() {
+        boolean push = pushCapable.getAsBoolean();
+        advertisedPush = push;
         return Hello.newBuilder().setPluginVersion(pluginVersion).setMcVersion(compat.mcVersion()).setSoftware(compat.software())
-                .setProtocol(2).addAllRoster(roster.values()).build();
+                .setProtocol(2).addAllRoster(roster.values()).addAllFeatures(features(push)).build();
     }
 
     public int flushIntervalMs() { return flushIntervalMs; }
