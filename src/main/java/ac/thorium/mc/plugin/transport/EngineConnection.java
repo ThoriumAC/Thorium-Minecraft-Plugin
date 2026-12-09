@@ -365,6 +365,7 @@ public final class EngineConnection {
             case VERDICT: safe(() -> handler.onVerdict(d.getVerdict())); break;
             case MITIGATE: safe(() -> handler.onMitigate(d.getMitigate())); break;
             case CONFIG: safe(() -> handler.onConfig(d.getConfig())); break;
+            case MODERATION_RESULT: safe(() -> handler.onModerationResult(d.getModerationResult())); break;
             case CONTROL: onControl(d.getControl()); break;
             default: break;
         }

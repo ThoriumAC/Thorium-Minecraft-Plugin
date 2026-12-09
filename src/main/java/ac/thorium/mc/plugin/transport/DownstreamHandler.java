@@ -12,6 +12,7 @@ public interface DownstreamHandler {
     void onVerdict(Verdict verdict);
     void onMitigate(Mitigate mitigate);
     default void onConfig(NetworkConfig config) {}
+    default void onModerationResult(ac.thorium.mc.proto.ModerationResult result) {}
     void onPolicy(IngestPolicy policy);
     void onPluginUpdate(PluginUpdate update);
     void onGatewayControl(int opcode, byte[] payload);

@@ -17,6 +17,12 @@ class ServerCompatTest {
     }
 
     @Test
+    void parsesCalendarStyleVersions() {
+        assertEquals("26.4", ServerCompat.parseMcVersion("26.4.build.3-alpha", "26.4.build.3-alpha (MC: 26.4)"));
+        assertEquals("26.4", ServerCompat.parseMcVersion("26.4-R0.1-SNAPSHOT", "git-Spigot-x (MC: 26.4)"));
+    }
+
+    @Test
     void detectsSoftwareByPrecedence() {
         assertEquals(ServerSoftware.SERVER_SOFTWARE_FOLIA, ServerCompat.detectSoftware(true, true, true, true));
         assertEquals(ServerSoftware.SERVER_SOFTWARE_PAPER, ServerCompat.detectSoftware(false, true, true, true));

@@ -30,7 +30,7 @@ public final class OutboundCapture extends PacketListenerAbstract implements Tel
     private final ErrorGate gate;
     private final Map<UUID, MoveCoalescer> moves = new ConcurrentHashMap<>();
     static final Map<UUID, double[]> PULLS = new ConcurrentHashMap<>();
-    private static final Set<PacketType.Play.Server> HANDLED = handled();
+    static final Set<PacketType.Play.Server> HANDLED = handled();
     private static final Map<PacketType.Play.Server, String> SITES = new EnumMap<>(PacketType.Play.Server.class);
     static { for (PacketType.Play.Server t : PacketType.Play.Server.values()) SITES.put(t, "out:" + t.name()); }
 
@@ -44,7 +44,7 @@ public final class OutboundCapture extends PacketListenerAbstract implements Tel
                 OPEN_HORSE_WINDOW, CLOSE_WINDOW, HELD_ITEM_CHANGE, SET_COOLDOWN, EXPLOSION,
                 ENTITY_STATUS, UPDATE_HEALTH, KEEP_ALIVE, BLOCK_CHANGE, MULTI_BLOCK_CHANGE,
                 INITIALIZE_WORLD_BORDER, WORLD_BORDER_SIZE, WORLD_BORDER_CENTER,
-                WORLD_BORDER_LERP_SIZE, TICKING_STATE);
+                WORLD_BORDER_LERP_SIZE, TICKING_STATE, ADD_ENTITY_MOTION);
     }
 
     public OutboundCapture(Telemetry telemetry, EntityTracker entities, ErrorGate gate) {
@@ -152,6 +152,13 @@ public final class OutboundCapture extends PacketListenerAbstract implements Tel
                 WrapperPlayServerEntityVelocity w = new WrapperPlayServerEntityVelocity(event);
                 if (w.getEntityId() != self && !entities.contains(viewer, w.getEntityId())) return;
                 fenced(event, p, Outbound.newBuilder().setEntityVelocity(EntityVelocityOut.newBuilder().setId(w.getEntityId()).setVelocity(vec(w.getVelocity()))));
+                break;
+            }
+            case ADD_ENTITY_MOTION: {
+                WrapperPlayServerAddEntityMotion w = new WrapperPlayServerAddEntityMotion(event);
+                if (w.getEntityId() != self && !entities.contains(viewer, w.getEntityId())) return;
+                Vector3d d = w.getImpulse();
+                fenced(event, p, impulse(w.getEntityId(), d.getX(), d.getY(), d.getZ()));
                 break;
             }
             case DESTROY_ENTITIES: {
@@ -346,6 +353,11 @@ public final class OutboundCapture extends PacketListenerAbstract implements Tel
             default:
                 break;
         }
+    }
+
+    static Outbound.Builder impulse(int id, double x, double y, double z) {
+        return Outbound.newBuilder().setEntityImpulse(EntityImpulseOut.newBuilder().setId(id)
+                .setDelta(Vec3.newBuilder().setX(x).setY(y).setZ(z)));
     }
 
     private static Vec3.Builder motion(WrapperPlayServerExplosion w) {

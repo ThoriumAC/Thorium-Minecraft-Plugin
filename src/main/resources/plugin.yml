@@ -7,6 +7,7 @@ author: ThoriumAC
 description: Thorium cloud anti-cheat for Minecraft
 website: https://thorium.ac
 load: POSTWORLD
+softdepend: [LiteBans, AdvancedBan, Essentials]
 commands:
   thorium:
     description: Thorium anti-cheat
@@ -16,6 +17,38 @@ commands:
     description: Report a player to staff
     usage: /report <player> [reason]
     permission: thorium.report
+  tban:
+    description: Ban a player (Thorium)
+    usage: /tban <player> [reason]
+    permission: thorium.ban
+  ttempban:
+    description: Temporarily ban a player (Thorium)
+    usage: /ttempban <player> <duration> [reason]
+    permission: thorium.tempban
+  tunban:
+    description: Unban a player (Thorium)
+    usage: /tunban <player> [reason]
+    permission: thorium.unban
+  tmute:
+    description: Mute a player (Thorium)
+    usage: /tmute <player> [duration] [reason]
+    permission: thorium.mute
+  tunmute:
+    description: Unmute a player (Thorium)
+    usage: /tunmute <player> [reason]
+    permission: thorium.unmute
+  twarn:
+    description: Warn a player (Thorium)
+    usage: /twarn <player> <reason>
+    permission: thorium.warn
+  tkick:
+    description: Kick a player (Thorium)
+    usage: /tkick <player> [reason]
+    permission: thorium.kick
+  thistory:
+    description: Show a player's punishment history (Thorium)
+    usage: /thistory <player> [page]
+    permission: thorium.history
 permissions:
   thorium.report:
     description: /report other players
@@ -32,3 +65,42 @@ permissions:
     default: op
     children:
       thorium.use: true
+  thorium.moderator:
+    description: all Thorium staff commands
+    default: op
+    children:
+      thorium.ban: true
+      thorium.tempban: true
+      thorium.unban: true
+      thorium.mute: true
+      thorium.unmute: true
+      thorium.warn: true
+      thorium.kick: true
+      thorium.history: true
+  thorium.ban:
+    description: /ban and /tban
+    default: op
+  thorium.tempban:
+    description: /tempban and /ttempban
+    default: op
+  thorium.unban:
+    description: /unban and /tunban
+    default: op
+  thorium.mute:
+    description: /mute and /tmute
+    default: op
+  thorium.unmute:
+    description: /unmute and /tunmute
+    default: op
+  thorium.warn:
+    description: /warn and /twarn
+    default: op
+  thorium.kick:
+    description: /kick and /tkick
+    default: op
+  thorium.history:
+    description: /history and /thistory
+    default: op
+  thorium.mute.exempt:
+    description: chat even while muted in Thorium
+    default: false

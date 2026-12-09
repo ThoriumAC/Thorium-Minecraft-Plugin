@@ -5,3 +5,42 @@ mitigate: true
 ban-command: ""
 unban-command: ""
 alert-format: "&8[&cThorium&8] &f%player% &7failed &e%check% &7(VL %vl%, %confidence%%)"
+
+# Staff commands /ban /tempban /unban /mute /unmute /warn /kick /history.
+# /tban, /tmute, ... always work. take-over decides the plain names:
+#   auto: only names no other plugin owns (LiteBans keeps its /ban), always: all, never: none
+commands:
+  take-over: auto
+
+# Console commands that hand a Thorium punishment to another ban plugin, run on one server
+# only. Placeholders: %player% %uuid% %reason% %issuer% %duration% (e.g. 2h30m) %duration_seconds%
+# Empty: use the preset for the detected plugin (LiteBans, AdvancedBan, Essentials) when presets is on.
+# ban-command / unban-command above still work as aliases of ban / unban.
+punish-commands:
+  presets: true
+  ban: ""
+  tempban: ""
+  unban: ""
+  mute: ""
+  tempmute: ""
+  unmute: ""
+  warn: ""
+  kick: ""
+
+# Commands a muted player may not use (private messages and emotes). Namespaced forms such as
+# /minecraft:tell or /essentials:msg are matched too. Bypass: thorium.mute.exempt
+mute-blocked-commands: [msg, tell, w, whisper, me, r, reply, m, pm, dm, mail]
+
+# Command feedback. Punishment screens (kick, ban, mute, warn) are set on the dashboard.
+messages:
+  offline: "&cThorium is offline. Try again shortly."
+  timeout: "&cThorium did not respond. Try again."
+  no-permission: "&cNo permission."
+  usage: "&7Usage: &f/%command% %usage%"
+  invalid-duration: "&cInvalid duration '&f%input%&c'. Examples: 30m, 1d2h, 1w, 1mo, perm"
+  invalid-page: "&cInvalid page '&f%input%&c'."
+  invalid-player: "&cInvalid player '&f%input%&c'. Use a username or UUID."
+  done: "&aDone."
+  failed: "&cThat did not work."
+  unmuted: "&aYou can chat again."
+  staff-notify: "&8[&cThorium&8] &f%issuer% &7%action% &f%player%&7: %reason%"

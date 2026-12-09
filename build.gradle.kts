@@ -7,10 +7,10 @@ plugins {
 }
 
 group = "ac.thorium"
-version = "1.1.0"
+version = "1.2.0"
 
 val protobufVersion = "4.36.1"
-val packetEventsVersion = "2.14.0"
+val packetEventsVersion = "2.15.0"
 
 repositories {
     mavenCentral()
@@ -54,6 +54,13 @@ sourceSets {
     main {
         proto { srcDir("proto") }
     }
+    // Compile-time stubs of third-party APIs that cannot be reached reflectively (LiteBans'
+    // abstract Events.Listener). Never shipped: the real classes come from those plugins.
+    create("stubs")
+}
+
+dependencies {
+    compileOnly(sourceSets["stubs"].output)
 }
 
 tasks.processResources {
