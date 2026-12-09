@@ -14,6 +14,8 @@ enum Action {
   ACTION_KICK = 3;
   ACTION_BAN = 4;
   ACTION_UNBAN = 5;  // staff only: lift the player's ban on this server
+  ACTION_MUTE = 6;
+  ACTION_UNMUTE = 7;
 }
 
 // Engine decision streamed to the plugin.
@@ -28,4 +30,8 @@ message Verdict {
   bytes alert_id = 8;      // anticheat.alerts.id when persisted
   double vl = 9;
   bool staff = 10;         // Issued by a person (dashboard, API, bot): enforce even with enforce: false
+  int64 expires_at_ms = 11;  // 0 = permanent
+  string issuer = 12;
+  bytes punishment_id = 13;
+  bool push = 14;
 }

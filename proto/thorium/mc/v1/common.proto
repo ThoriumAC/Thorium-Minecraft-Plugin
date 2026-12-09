@@ -30,6 +30,7 @@ enum ServerSoftware {
   SERVER_SOFTWARE_FOLIA = 3;
   SERVER_SOFTWARE_BUKKIT = 4;
   SERVER_SOFTWARE_OTHER = 5;
+  SERVER_SOFTWARE_MINESTOM = 6;
 }
 
 // Server-side truth attached to every sample. The cloud cannot infer these from
